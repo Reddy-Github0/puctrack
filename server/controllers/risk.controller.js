@@ -1,5 +1,6 @@
 const { loadHistories, buildFeatures, reasonsFor, baselineScore, fallbackLevel, WINDOW } = require("../utils/riskFeatures");
 const ml = require("../utils/mlClient");
+const { query } = require("../config/db");
 
 /**
  * Lapse-risk assessment for a list of vehicle ids.
@@ -66,4 +67,44 @@ async function mlStatus(req, res) {
   catch (err) { res.json({ available: false }); }
 }
 
-module.exports = { getVehicleRisk, getRiskBatch, mlStatus };
+/**
+ * GET /api/admin/risk/priority?limit=8   (admin only)
+ * Ranks the vehicles whose certificate expires within 60 days by lapse risk, highest first, so an admin knows
+ * whom to contact first. Scans at most 2,000 vehicles (in chunks) to keep the request bounded.
+ */
+async function getPriorityList(req, res, next) {
+  try {
+    const limit = Math.min(Math.max(parseInt(req.query.limit) || 8, 1), 50);
+    const { rows: cand } = await query(
+      `SELECT v.id FROM vehicles v
+       JOIN LATERAL (SELECT expiry_date FROM puc_records WHERE vehicle_id = v.id ORDER BY expiry_date DESC LIMIT 1) p ON true
+       WHERE p.expiry_date BETWEEN CURRENT_DATE AND CURRENT_DATE + 60
+       ORDER BY p.expiry_date LIMIT 2000`);
+    const ids = cand.map((r) => r.id);
+    const scored = [];
+    for (let i = 0; i < ids.length; i += 200) {
+      const out = await assess(ids.slice(i, i + 200));
+      Object.values(out).forEach((r) => r.status === "in_window" && scored.push(r));
+    }
+    const usingMl = scored.length > 0 && scored.every((r) => r.source === "ml");
+    const key = (r) => (usingMl ? r.risk : 100 - r.baseline_ecoscore);              // fallback: lower EcoScore = riskier
+    scored.sort((a, b) => key(b) - key(a) || a.days_to_expiry - b.days_to_expiry);
+    const counts = { high: 0, medium: 0, low: 0 };
+    scored.forEach((r) => { if (counts[r.level] !== undefined) counts[r.level]++; });
+
+    const top = scored.slice(0, limit);
+    let info = new Map();
+    if (top.length) {
+      const { rows } = await query(
+        `SELECT v.id, v.reg_number, v.model, u.name AS owner_name FROM vehicles v JOIN users u ON u.id = v.owner_id WHERE v.id = ANY($1::int[])`, [top.map((t) => t.vehicle_id)]);
+      info = new Map(rows.map((r) => [r.id, r]));
+    }
+    res.json({
+      scanned: scored.length, counts, source: usingMl ? "ml" : "rule_based_fallback",
+      priority: top.map((r) => ({ vehicle_id: r.vehicle_id, reg_number: info.get(r.vehicle_id)?.reg_number, model: info.get(r.vehicle_id)?.model,
+        owner_name: info.get(r.vehicle_id)?.owner_name, days_to_expiry: r.days_to_expiry, risk: r.risk, level: r.level, reasons: r.reasons })),
+    });
+  } catch (err) { next(err); }
+}
+
+module.exports = { assess, getVehicleRisk, getRiskBatch, getPriorityList, mlStatus };

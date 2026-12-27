@@ -9,6 +9,7 @@
     "start": "node server.js",
     "seed": "node db/runSeed.js",
     "test": "node tests/api.test.js",
+    "test:unit": "node tests/policy.test.js",
     "bench": "node tests/bench.js"
   },
   "dependencies": {

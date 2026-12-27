@@ -5,7 +5,23 @@ const DAY_MS = 86400000;
 const DEFAULT_AGE_YEARS = 6.0;          // used when a vehicle has no manufacture year (same default as the trained model)
 const WINDOW = { min: 0, max: 60 };     // the model is trained for certificates expiring 5-55 days ahead
 
-const dayDiff = (a, b) => Math.round((new Date(b) - new Date(a)) / DAY_MS);   // DATE columns -> whole days
+function dateNumber(value) {
+  let year, month, day;
+
+  if (typeof value === "string" && /^\d{4}-\d{2}-\d{2}$/.test(value)) {
+    [year, month, day] = value.split("-").map(Number);
+  } else {
+    const date = new Date(value);
+    year = date.getFullYear();
+    month = date.getMonth() + 1;
+    day = date.getDate();
+  }
+
+  return Date.UTC(year, month - 1, day);
+}
+
+const dayDiff = (a, b) =>
+  Math.round((dateNumber(b) - dateNumber(a)) / DAY_MS);
 const mean = (xs) => (xs.length ? xs.reduce((s, x) => s + x, 0) / xs.length : 0);
 
 /** Loads the vehicle, its certificates (oldest first) and its fines, for many vehicles at once. */

@@ -318,12 +318,34 @@ const login = async (email, password = "password123") => {
     return { pass: r.status === 200 && r.data.available === true && !!r.data.model_version, actual: `available=${r.data.available}, ${r.data.model_version}` };
   });
 
+  await test("T55", "Priority", "Owner cannot open the administrator priority list", "403 Forbidden", async () => {
+    const r = await call("GET", "/admin/risk/priority", { token: owner1.token });
+    return { pass: r.status === 403, actual: String(r.status) };
+  });
+  await test("T56", "Priority", "Priority list ranks the chronically late vehicle above the reliable one (no raw features leaked)", "late vehicle earlier in list; source ml; counts present", async () => {
+    const r = await call("GET", "/admin/risk/priority?limit=20", { token: admin.token });
+    const list = r.data.priority || [];
+    const iLate = list.findIndex((x) => x.vehicle_id === vChr.id), iOk = list.findIndex((x) => x.vehicle_id === vDil.id);
+    return { pass: r.status === 200 && iLate >= 0 && iOk >= 0 && iLate < iOk && r.data.source === "ml" && r.data.counts.high >= 1 && !list.some((x) => "features" in x), actual: `late at #${iLate + 1}, reliable at #${iOk + 1}, counts=${JSON.stringify(r.data.counts)}` };
+  });
+  await test("T57", "Priority", "Risk-based reminder sweep reports a full summary and includes the high-risk vehicle", "summary fields present; by_level.high >= 1", async () => {
+    const r = await call("POST", "/admin/notifications/send-expiry-reminders", { token: admin.token, body: {} });
+    const d = r.data;
+    return { pass: r.status === 200 && ["checked", "sent", "logged", "failed", "skipped_recent"].every((k) => typeof d[k] === "number") && d.by_level.high >= 1, actual: `checked=${d.checked}, high=${d.by_level?.high}, logged=${d.logged}, skipped=${d.skipped_recent}` };
+  });
+  await test("T58", "Priority", "Cool-down: an owner reminded a moment ago is skipped by the next sweep", "skipped_recent >= 1", async () => {
+    const { query } = require("../config/db");
+    await query("INSERT INTO reminders (vehicle_id, expiry_date, level) SELECT $1, MAX(expiry_date), 'high' FROM puc_records WHERE vehicle_id = $1", [vChr.id]);
+    const r = await call("POST", "/admin/notifications/send-expiry-reminders", { token: admin.token, body: {} });
+    return { pass: r.status === 200 && r.data.skipped_recent >= 1, actual: `skipped_recent=${r.data.skipped_recent}, checked=${r.data.checked}` };
+  });
+
   // ================= SECURITY =================
-  await test("T55", "Security", "Server does not leak the X-Powered-By header (Helmet)", "Header absent", async () => {
+  await test("T59", "Security", "Server does not leak the X-Powered-By header (Helmet)", "Header absent", async () => {
     const r = await call("GET", "/health", { raw: true });
     return { pass: r.headers.get("x-powered-by") === null && r.headers.get("x-content-type-options") === "nosniff", actual: `x-powered-by=${r.headers.get("x-powered-by")}, nosniff=${r.headers.get("x-content-type-options")}` };
   });
-  await test("T56", "Security", "Brute-force protection: repeated failed logins get rate-limited", "429 Too Many Requests within 25 attempts", async () => {
+  await test("T60", "Security", "Brute-force protection: repeated failed logins get rate-limited", "429 Too Many Requests within 25 attempts", async () => {
     let got429 = 0;
     for (let i = 1; i <= 25; i++) {
       const r = await call("POST", "/auth/login", { body: { email: "admin@puctrack.in", password: "bad" + i } });

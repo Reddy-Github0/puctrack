@@ -38,4 +38,19 @@ function pucExpiryEmail({ ownerName, regNumber, expiryDate, daysLeft }) {
   );
 }
 
-module.exports = { fineIssuedEmail, pucExpiryEmail };
+function riskReminderEmail({ ownerName, regNumber, expiryDate, daysLeft, level, reasons }) {
+  const when = daysLeft < 0 ? `expired ${Math.abs(daysLeft)} days ago` : `expires in ${daysLeft} days`;
+  const extra = level === "high"
+    ? `<p style="background:#FBEDDC; color:#C97C1F; padding:10px 14px; border-radius:6px;">Based on the renewal and fine history of this vehicle, a late renewal is more likely than usual. Please book your PUC test early.</p>
+       <ul style="color:#16231F;">${(reasons || []).map((r) => `<li>${r}</li>`).join("")}</ul>`
+    : "";
+  return wrap(
+    "Your PUC certificate needs attention",
+    `<p style="color:#16231F;">Hi ${ownerName},</p>
+     <p style="color:#16231F;">The PUC certificate of <b>${regNumber}</b> ${when} (${new Date(expiryDate).toLocaleDateString()}).</p>
+     ${extra}
+     <p style="color:#16231F;">Please book a testing slot to stay compliant.</p>`
+  );
+}
+
+module.exports = { fineIssuedEmail, pucExpiryEmail, riskReminderEmail };

@@ -1,0 +1,19 @@
+{
+  "name": "puctrack",
+  "private": true,
+  "description": "PUCTrack - run everything from the project root",
+  "scripts": {
+    "install:all": "npm install && npm --prefix server install && npm --prefix client install && python -m pip install -r ml/requirements.txt",
+    "dev": "concurrently -k -n server,client,ml -c blue,green,magenta \"npm --prefix server run dev\" \"npm --prefix client run dev\" \"python ml/service.py\"",
+    "dev:mac": "concurrently -k -n server,client,ml -c blue,green,magenta \"npm --prefix server run dev\" \"npm --prefix client run dev\" \"python3 ml/service.py\"",
+    "seed": "npm --prefix server run seed",
+    "test": "npm --prefix server test",
+    "test:unit": "npm --prefix server run test:unit",
+    "ml:train": "python ml/simulate.py && python ml/train_eval.py",
+    "ml:train:mac": "python3 ml/simulate.py && python3 ml/train_eval.py",
+    "ml:calibration": "python ml/calibration.py"
+  },
+  "devDependencies": {
+    "concurrently": "^9.0.1"
+  }
+}
