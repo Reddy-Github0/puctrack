@@ -118,3 +118,82 @@ Go to **http://localhost:5173** in your browser.
    purpose) — that's your "automated compliance visibility" claim, live.
 4. Book a parking slot as the owner, then show it flip to occupied on the
    admin's live occupancy grid.
+
+---
+
+## Running the automated tests (46 test cases)
+
+The test suite sends real requests to your running API and checks the answers
+(login, access control, PUC status, fines, receipts, parking race condition,
+security). Use it to prove the system works.
+
+1. `cd server`
+2. `npm run seed`   — puts the database back to the known demo data
+3. `npm run dev`    — start the API (leave this window open)
+4. In a **second** terminal, in `server`: `npm test`
+
+You should see `46/46 tests passed`. Results are saved to `server/tests/results.json`.
+
+> The last test deliberately fires many wrong logins to prove the rate limiter
+> works, so **restart the API (`Ctrl+C`, then `npm run dev`) before using the app
+> in the browser afterwards.** Run `npm run seed` again too, because the tests
+> create extra records.
+
+## Running the performance benchmark
+
+1. `npm run seed`
+2. Start the API with the limiter raised so the benchmark is not blocked:
+   - Windows (PowerShell): `$env:API_RATE_LIMIT=1000000; npm run dev`
+   - Mac/Linux: `API_RATE_LIMIT=1000000 npm run dev`
+3. In a second terminal (`server`): `npm run bench`
+4. When it ends, run `npm run seed` to remove the benchmark's 20,000 fake vehicles.
+
+Output is saved to `server/tests/bench-results.json`. Quote your own machine's
+CPU/RAM next to the numbers in your report. The `docs/` folder holds the real
+screenshots, ER/architecture diagrams and benchmark charts used in the report/PPT.
+
+## Updating from an older version of this project
+
+This version adds database indexes, so re-run Step 2 (`schema.sql`) and Step 4
+(`npm run seed`). That wipes old demo data. No new packages are needed.
+
+---
+
+## Phase 2 — ML lapse-risk feature (new)
+
+The admin fleet table now has a **Lapse risk** column and each owner sees a **Renewal risk** card.
+It needs one extra program (the Python prediction service). If that service is not running, the app still
+works and falls back to the Phase 1 EcoScore rule (the badge then shows a `*`).
+
+### One-time steps
+1. **Update the database** (keeps your data):
+   `psql -U postgres -d puctrack -f server/db/migrations/002_manufacture_year.sql`
+2. **Reload the demo data** so the new demo owners with histories exist (this resets demo data):
+   `cd server` then `npm run seed`
+3. **Install the Python packages and build the model** (use Python 3.10+):
+   ```
+   cd ml
+   pip install -r requirements.txt
+   python simulate.py
+   python train_eval.py          (about 1-2 minutes; also saves models/risk_model.joblib)
+   ```
+   Re-run `python export_model.py` any time you only want to rebuild the model file.
+   > Always build the model on **your own computer**: a model file saved by a different scikit-learn
+   > version can fail to load.
+4. Add these two lines to `server/.env` if you want to change the defaults (optional):
+   `ML_SERVICE_URL=http://127.0.0.1:8000` and `ML_TIMEOUT_MS=2500`
+
+### Every time you run the app you now need THREE terminals
+| Terminal | Folder | Command |
+|---|---|---|
+| 1 | `server` | `npm run dev` |
+| 2 | `client` | `npm run dev` |
+| 3 | `ml` | `python service.py` |
+
+### What you should see
+Log in as `admin@puctrack.in`: the **Lapse risk** column shows Low / Medium / High for vehicles whose
+PUC expires within 60 days (Arjun Mehta's bike should be **High**), and "Not due yet" / "Already expired"
+for the others. Log in as `arjun@example.com` to see the owner's **Renewal risk** card with reasons.
+
+### Tests
+The suite now has 56 tests (10 new risk tests). Start the ML service (terminal 3) before `npm test`.

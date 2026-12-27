@@ -1,0 +1,455 @@
+{
+  "ran_at": "2026-12-11T16:42:46.906Z",
+  "passed": 56,
+  "total": 56,
+  "results": [
+    {
+      "id": "T01",
+      "category": "Authentication",
+      "description": "Register a new vehicle-owner account",
+      "expected": "201 + JWT returned",
+      "actual": "201, role=user",
+      "pass": true
+    },
+    {
+      "id": "T02",
+      "category": "Authentication",
+      "description": "Register with an already-used email",
+      "expected": "409 Conflict",
+      "actual": "409",
+      "pass": true
+    },
+    {
+      "id": "T03",
+      "category": "Authentication",
+      "description": "Register with a password shorter than 6 characters",
+      "expected": "400 Bad Request",
+      "actual": "400",
+      "pass": true
+    },
+    {
+      "id": "T04",
+      "category": "Authentication",
+      "description": "Login with valid admin credentials",
+      "expected": "200 + role = admin",
+      "actual": "200, role=admin",
+      "pass": true
+    },
+    {
+      "id": "T05",
+      "category": "Authentication",
+      "description": "Login with a wrong password",
+      "expected": "401 Unauthorized",
+      "actual": "401",
+      "pass": true
+    },
+    {
+      "id": "T06",
+      "category": "Authentication",
+      "description": "Open a protected route without a token",
+      "expected": "401 Unauthorized",
+      "actual": "401",
+      "pass": true
+    },
+    {
+      "id": "T07",
+      "category": "Authentication",
+      "description": "Open a protected route with a forged token",
+      "expected": "401 Unauthorized",
+      "actual": "401",
+      "pass": true
+    },
+    {
+      "id": "T08",
+      "category": "Authentication",
+      "description": "SQL-injection attempt in the login email field",
+      "expected": "401 (handled safely, no 500)",
+      "actual": "401",
+      "pass": true
+    },
+    {
+      "id": "T09",
+      "category": "Access control",
+      "description": "Owner lists vehicles — sees only their own",
+      "expected": "Only vehicles with owner_id = self",
+      "actual": "1 vehicle(s), all owned by self",
+      "pass": true
+    },
+    {
+      "id": "T10",
+      "category": "Access control",
+      "description": "Admin lists vehicles — sees the whole fleet",
+      "expected": "total >= 3 vehicles",
+      "actual": "total=7",
+      "pass": true
+    },
+    {
+      "id": "T11",
+      "category": "Access control",
+      "description": "Owner opens ANOTHER owner's vehicle by ID",
+      "expected": "403 Forbidden",
+      "actual": "403",
+      "pass": true
+    },
+    {
+      "id": "T12",
+      "category": "Access control",
+      "description": "Owner reads ANOTHER owner's fines",
+      "expected": "403 Forbidden",
+      "actual": "403",
+      "pass": true
+    },
+    {
+      "id": "T13",
+      "category": "Access control",
+      "description": "Owner reads ANOTHER owner's PUC records",
+      "expected": "403 Forbidden",
+      "actual": "403",
+      "pass": true
+    },
+    {
+      "id": "T14",
+      "category": "Access control",
+      "description": "Owner tries to issue a fine (admin-only action)",
+      "expected": "403 Forbidden",
+      "actual": "403",
+      "pass": true
+    },
+    {
+      "id": "T15",
+      "category": "Access control",
+      "description": "Owner tries to issue a PUC certificate (admin-only)",
+      "expected": "403 Forbidden",
+      "actual": "403",
+      "pass": true
+    },
+    {
+      "id": "T16",
+      "category": "Access control",
+      "description": "Owner opens the admin statistics endpoint",
+      "expected": "403 Forbidden",
+      "actual": "403",
+      "pass": true
+    },
+    {
+      "id": "T17",
+      "category": "Access control",
+      "description": "Owner opens the audit log",
+      "expected": "403 Forbidden",
+      "actual": "403",
+      "pass": true
+    },
+    {
+      "id": "T18",
+      "category": "PUC logic",
+      "description": "Certificate expiring in 8 days is classified 'expiring'",
+      "expected": "puc_status = expiring",
+      "actual": "expiring",
+      "pass": true
+    },
+    {
+      "id": "T19",
+      "category": "PUC logic",
+      "description": "Certificate expired 45 days ago is classified 'expired'",
+      "expected": "puc_status = expired",
+      "actual": "expired",
+      "pass": true
+    },
+    {
+      "id": "T20",
+      "category": "PUC logic",
+      "description": "Certificate valid for 150 more days is classified 'valid'",
+      "expected": "puc_status = valid",
+      "actual": "valid",
+      "pass": true
+    },
+    {
+      "id": "T21",
+      "category": "PUC logic",
+      "description": "Admin renews an expired vehicle's PUC -> status becomes 'valid'",
+      "expected": "201, then puc_status = valid",
+      "actual": "201, now valid",
+      "pass": true
+    },
+    {
+      "id": "T22",
+      "category": "Fines",
+      "description": "Admin issues a fine against a vehicle",
+      "expected": "201, status = unpaid",
+      "actual": "201, unpaid",
+      "pass": true
+    },
+    {
+      "id": "T23",
+      "category": "Fines",
+      "description": "Receipt requested for an UNPAID fine",
+      "expected": "409 Conflict",
+      "actual": "409",
+      "pass": true
+    },
+    {
+      "id": "T24",
+      "category": "Fines",
+      "description": "A different owner tries to pay this fine",
+      "expected": "403 Forbidden",
+      "actual": "403",
+      "pass": true
+    },
+    {
+      "id": "T25",
+      "category": "Fines",
+      "description": "The vehicle's owner pays the fine",
+      "expected": "200, status = paid, QR reference stamped",
+      "actual": "200, paid, ref=QR-MXJ7SDMW",
+      "pass": true
+    },
+    {
+      "id": "T26",
+      "category": "Fines",
+      "description": "Pay the same fine a second time",
+      "expected": "409 Conflict (no double payment)",
+      "actual": "409",
+      "pass": true
+    },
+    {
+      "id": "T27",
+      "category": "Fines",
+      "description": "Owner downloads the receipt for the paid fine",
+      "expected": "200, application/pdf, file starts with %PDF",
+      "actual": "200, application/pdf, 2060 bytes",
+      "pass": true
+    },
+    {
+      "id": "T28",
+      "category": "Fines",
+      "description": "A different owner downloads that receipt",
+      "expected": "403 Forbidden",
+      "actual": "403",
+      "pass": true
+    },
+    {
+      "id": "T29",
+      "category": "Parking",
+      "description": "List parking slots",
+      "expected": "200 + list of slots",
+      "actual": "4 slots, 3 free",
+      "pass": true
+    },
+    {
+      "id": "T30",
+      "category": "Parking",
+      "description": "Owner books a free slot for their own vehicle",
+      "expected": "201, slot becomes occupied",
+      "actual": "201, slot now occupied",
+      "pass": true
+    },
+    {
+      "id": "T31",
+      "category": "Parking",
+      "description": "Book a slot that is already occupied",
+      "expected": "409 Conflict",
+      "actual": "409",
+      "pass": true
+    },
+    {
+      "id": "T32",
+      "category": "Parking",
+      "description": "Book parking for ANOTHER owner's vehicle",
+      "expected": "403 Forbidden",
+      "actual": "403",
+      "pass": true
+    },
+    {
+      "id": "T33",
+      "category": "Parking",
+      "description": "End the booking -> slot is freed",
+      "expected": "200, slot becomes free",
+      "actual": "200, slot now free",
+      "pass": true
+    },
+    {
+      "id": "T34",
+      "category": "Parking",
+      "description": "Race condition: 2 owners book the SAME free slot at the same instant",
+      "expected": "Exactly one succeeds (201), the other gets 409",
+      "actual": "statuses = 201 & 409",
+      "pass": true
+    },
+    {
+      "id": "T35",
+      "category": "EcoScore",
+      "description": "Score is within 0-100 and a clean valid vehicle scores higher than a fined, expiring one",
+      "expected": "score(valid) > score(expiring + unpaid fines)",
+      "actual": "valid=100, expiring+fined=85",
+      "pass": true
+    },
+    {
+      "id": "T36",
+      "category": "Admin",
+      "description": "Admin registers a vehicle on behalf of an existing owner",
+      "expected": "201, owner_id = chosen owner",
+      "actual": "201, owner_id=4",
+      "pass": true
+    },
+    {
+      "id": "T37",
+      "category": "Admin",
+      "description": "Admin onboards a new owner; the temp password actually works for login",
+      "expected": "201, then login = 200",
+      "actual": "201, login 200",
+      "pass": true
+    },
+    {
+      "id": "T38",
+      "category": "Admin",
+      "description": "Admin statistics endpoint returns fleet counts",
+      "expected": "200 + total_vehicles >= 3",
+      "actual": "200, total=8, expiring=2",
+      "pass": true
+    },
+    {
+      "id": "T39",
+      "category": "Admin",
+      "description": "Fines-over-time analytics endpoint",
+      "expected": "200 + timeline array",
+      "actual": "200, 6 week(s)",
+      "pass": true
+    },
+    {
+      "id": "T40",
+      "category": "Admin",
+      "description": "Audit log recorded the admin's actions (fine issued, PUC issued, etc.)",
+      "expected": "Entries include fine_issued and puc_issued",
+      "actual": "7 entries: user_onboarded, vehicle_registered_by_admin, parking_booked, fine_paid, fine_issued, puc_issued",
+      "pass": true
+    },
+    {
+      "id": "T41",
+      "category": "Admin",
+      "description": "Trigger PUC-expiry reminder emails (works even without SMTP configured)",
+      "expected": "200 + checked >= 1",
+      "actual": "200, checked=2, sent=0, failed=2",
+      "pass": true
+    },
+    {
+      "id": "T42",
+      "category": "Admin",
+      "description": "Pagination: ?limit=2 returns 2 rows but reports the full total",
+      "expected": "2 rows, total >= 3",
+      "actual": "2 rows of 8",
+      "pass": true
+    },
+    {
+      "id": "T43",
+      "category": "Admin",
+      "description": "Search: ?search=TS 07 finds a vehicle by registration prefix",
+      "expected": "Only matching vehicles returned",
+      "actual": "1 match(es)",
+      "pass": true
+    },
+    {
+      "id": "T44",
+      "category": "Admin",
+      "description": "Filter: ?status=expiring returns only expiring vehicles",
+      "expected": "Every row has puc_status = expiring",
+      "actual": "2 row(s), all expiring",
+      "pass": true
+    },
+    {
+      "id": "T45",
+      "category": "Risk (ML)",
+      "description": "Registering a vehicle stores a valid manufacture year and ignores an invalid one",
+      "expected": "2018 kept; 1800 -> null",
+      "actual": "year=2018, invalid=null",
+      "pass": true
+    },
+    {
+      "id": "T46",
+      "category": "Risk (ML)",
+      "description": "Risk endpoint without a token",
+      "expected": "401 Unauthorized",
+      "actual": "401",
+      "pass": true
+    },
+    {
+      "id": "T47",
+      "category": "Risk (ML)",
+      "description": "Owner reads the risk of their own in-window vehicle (ML service must be running)",
+      "expected": "200, status in_window, source ml, risk in 0..1",
+      "actual": "200, in_window, source=ml, risk=0.3222",
+      "pass": true
+    },
+    {
+      "id": "T48",
+      "category": "Risk (ML)",
+      "description": "Owner reads the risk of ANOTHER owner's vehicle",
+      "expected": "403 Forbidden",
+      "actual": "403",
+      "pass": true
+    },
+    {
+      "id": "T49",
+      "category": "Risk (ML)",
+      "description": "Chronically late owner is rated higher risk than a reliable owner",
+      "expected": "risk(late) > risk(reliable); levels high vs low",
+      "actual": "late 0.5713 (high) vs reliable 0.1312 (low)",
+      "pass": true
+    },
+    {
+      "id": "T50",
+      "category": "Risk (ML)",
+      "description": "Vehicles outside the reminder window get a status, not a score",
+      "expected": "not_due and expired, risk = null",
+      "actual": "not_due, expired",
+      "pass": true
+    },
+    {
+      "id": "T51",
+      "category": "Risk (ML)",
+      "description": "Fallback: with force_fallback the Phase 1 EcoScore rule answers and says so",
+      "expected": "source = rule_based_fallback, level set, risk null",
+      "actual": "rule_based_fallback, level=medium",
+      "pass": true
+    },
+    {
+      "id": "T52",
+      "category": "Risk (ML)",
+      "description": "Owner cannot use the administrator batch-risk endpoint; admin response leaks no raw features",
+      "expected": "403 for owner; admin rows have no 'features'",
+      "actual": "owner 403, admin 200",
+      "pass": true
+    },
+    {
+      "id": "T53",
+      "category": "Risk (ML)",
+      "description": "Reasons come from the vehicle's own history",
+      "expected": "mentions late renewals 3 of 3 and unpaid fines",
+      "actual": "Renewed after expiry in 3 of 3 previous renewals | 3 unpaid fines | Fines are paid after a",
+      "pass": true
+    },
+    {
+      "id": "T54",
+      "category": "Risk (ML)",
+      "description": "Administrator ML-status endpoint reports the model service",
+      "expected": "available = true, model_version present",
+      "actual": "available=true, phase2-v1",
+      "pass": true
+    },
+    {
+      "id": "T55",
+      "category": "Security",
+      "description": "Server does not leak the X-Powered-By header (Helmet)",
+      "expected": "Header absent",
+      "actual": "x-powered-by=null, nosniff=nosniff",
+      "pass": true
+    },
+    {
+      "id": "T56",
+      "category": "Security",
+      "description": "Brute-force protection: repeated failed logins get rate-limited",
+      "expected": "429 Too Many Requests within 25 attempts",
+      "actual": "blocked on attempt #10",
+      "pass": true
+    }
+  ]
+}

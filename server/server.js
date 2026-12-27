@@ -14,6 +14,7 @@ const finePaymentRoutes = require("./routes/finePayment.routes");
 const parkingRoutes = require("./routes/parking.routes");
 const ecoscoreRoutes = require("./routes/ecoscore.routes");
 const adminRoutes = require("./routes/admin.routes");
+const riskRoutes = require("./routes/risk.routes");
 const { sendExpiryReminders } = require("./utils/notifications");
 
 const app = express();
@@ -34,7 +35,7 @@ const authLimiter = rateLimit({
 });
 const apiLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
-  max: 300,
+  max: Number(process.env.API_RATE_LIMIT) || 300,
   standardHeaders: true,
   legacyHeaders: false,
   message: { error: "Too many requests. Please slow down." },
@@ -52,6 +53,7 @@ app.use("/api/vehicles", vehicleRoutes);
 app.use("/api/vehicles/:vehicleId/puc", pucRoutes);
 app.use("/api/vehicles/:vehicleId/fines", finesRoutes);
 app.use("/api/vehicles/:vehicleId/ecoscore", ecoscoreRoutes);
+app.use("/api/vehicles/:vehicleId/risk", riskRoutes);
 app.use("/api/fines", finePaymentRoutes);
 app.use("/api/parking", parkingRoutes);
 app.use("/api/admin", adminRoutes);

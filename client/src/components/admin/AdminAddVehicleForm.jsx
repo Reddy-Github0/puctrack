@@ -9,7 +9,7 @@ export default function AdminAddVehicleForm({ onClose, onAdded }) {
   const [users, setUsers] = useState([]);
   const [ownerId, setOwnerId] = useState("");
   const [newOwner, setNewOwner] = useState({ name: "", email: "" });
-  const [vehicle, setVehicle] = useState({ reg_number: "", vehicle_type: "car", model: "" });
+  const [vehicle, setVehicle] = useState({ reg_number: "", vehicle_type: "car", model: "", manufacture_year: "" });
   const [error, setError] = useState("");
   const [successNote, setSuccessNote] = useState("");
   const [submitting, setSubmitting] = useState(false);
@@ -148,6 +148,16 @@ export default function AdminAddVehicleForm({ onClose, onAdded }) {
             placeholder="Model, e.g. Honda City ZX - 2021"
             value={vehicle.model}
             onChange={updateVehicle("model")}
+            className="w-full rounded-md border border-border px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-brand"
+          />
+
+          <input
+            type="number"
+            min="1980"
+            max={new Date().getFullYear() + 1}
+            placeholder="Year of manufacture (optional)"
+            value={vehicle.manufacture_year}
+            onChange={updateVehicle("manufacture_year")}
             className="w-full rounded-md border border-border px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-brand"
           />
 

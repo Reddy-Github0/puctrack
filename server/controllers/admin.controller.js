@@ -1,6 +1,6 @@
 const bcrypt = require("bcryptjs");
 const { query } = require("../config/db");
-const { getPucStatus } = require("../utils/pucStatus");
+const { EXPIRING_WINDOW_DAYS } = require("../utils/pucStatus");
 const { logAction } = require("../utils/auditLog");
 const { sendExpiryReminders } = require("../utils/notifications");
 
@@ -52,22 +52,21 @@ async function createUser(req, res, next) {
 /** Fleet-wide counts for the admin dashboard's stat strip. */
 async function getStats(req, res, next) {
   try {
-    const { rows: vehicles } = await query(
-      `SELECT v.id, p.expiry_date
+    // All counting happens inside PostgreSQL (one query) instead of loading every
+    // vehicle into Node — this is what keeps the endpoint fast as the fleet grows.
+    const { rows: [c] } = await query(
+      `SELECT COUNT(*)::int AS total_vehicles,
+              COUNT(*) FILTER (WHERE p.expiry_date IS NULL)::int AS puc_no_record,
+              COUNT(*) FILTER (WHERE p.expiry_date < CURRENT_DATE)::int AS puc_expired,
+              COUNT(*) FILTER (WHERE p.expiry_date >= CURRENT_DATE
+                                 AND p.expiry_date <= CURRENT_DATE + $1::int)::int AS puc_expiring,
+              COUNT(*) FILTER (WHERE p.expiry_date > CURRENT_DATE + $1::int)::int AS puc_valid
        FROM vehicles v
        LEFT JOIN LATERAL (
          SELECT expiry_date FROM puc_records WHERE vehicle_id = v.id ORDER BY expiry_date DESC LIMIT 1
-       ) p ON true`
+       ) p ON true`,
+      [EXPIRING_WINDOW_DAYS]
     );
-
-    let valid = 0, expiring = 0, expired = 0, noRecord = 0;
-    vehicles.forEach((v) => {
-      if (!v.expiry_date) return noRecord++;
-      const status = getPucStatus(v.expiry_date);
-      if (status === "valid") valid++;
-      else if (status === "expiring") expiring++;
-      else expired++;
-    });
 
     const { rows: fineRows } = await query(
       "SELECT COUNT(*)::int AS unpaid_fines FROM fines WHERE status = 'unpaid'"
@@ -77,11 +76,7 @@ async function getStats(req, res, next) {
     );
 
     res.json({
-      total_vehicles: vehicles.length,
-      puc_valid: valid,
-      puc_expiring: expiring,
-      puc_expired: expired,
-      puc_no_record: noRecord,
+      ...c,
       unpaid_fines: fineRows[0].unpaid_fines,
       parking: Object.fromEntries(slotRows.map((r) => [r.status, r.count])),
     });

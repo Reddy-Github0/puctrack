@@ -25,6 +25,7 @@ CREATE TABLE vehicles (
   reg_number    VARCHAR(20) UNIQUE NOT NULL,
   vehicle_type  VARCHAR(40) NOT NULL DEFAULT 'car',
   model         VARCHAR(80),
+  manufacture_year INTEGER CHECK (manufacture_year IS NULL OR manufacture_year BETWEEN 1980 AND 2100),
   created_at    TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 
@@ -90,6 +91,8 @@ CREATE TABLE audit_log (
 CREATE INDEX idx_vehicles_owner ON vehicles(owner_id);
 CREATE INDEX idx_puc_vehicle ON puc_records(vehicle_id);
 CREATE INDEX idx_fines_vehicle ON fines(vehicle_id);
+CREATE INDEX idx_puc_vehicle_expiry ON puc_records(vehicle_id, expiry_date DESC);
+CREATE INDEX idx_fines_unpaid ON fines(vehicle_id) WHERE status = 'unpaid';
 CREATE INDEX idx_bookings_vehicle ON parking_bookings(vehicle_id);
 CREATE INDEX idx_bookings_slot ON parking_bookings(slot_id);
 CREATE INDEX idx_audit_actor ON audit_log(actor_id);

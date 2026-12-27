@@ -81,9 +81,9 @@ export default function Login() {
           </Link>
         </p>
 
-        {/* <p className="mt-4 text-xs text-ink-muted text-center">
+        <p className="mt-4 text-xs text-ink-muted text-center">
           Demo admin: admin@puctrack.in / password123
-        </p> */}
+        </p>
       </div>
     </div>
   );

@@ -1,9 +1,9 @@
 import React, { useCallback, useEffect, useState } from "react";
-import { Car, ParkingSquare, Filter, Plus, UserPlus, History, Bell } from "lucide-react";
+import { Car, ParkingSquare, Plus, UserPlus, History, Bell, Search, ChevronLeft, ChevronRight } from "lucide-react";
 import { api } from "../api/client";
 import { useAuth } from "../context/AuthContext";
 import TopBar from "../components/shared/TopBar";
-import { PucStatusBadge } from "../components/shared/Badges";
+import { PucStatusBadge, RiskBadge } from "../components/shared/Badges";
 import IssueFineForm from "../components/admin/IssueFineForm";
 import IssuePucForm from "../components/admin/IssuePucForm";
 import AdminAddVehicleForm from "../components/admin/AdminAddVehicleForm";
@@ -14,6 +14,12 @@ export default function AdminDashboard() {
   const { token } = useAuth();
   const [stats, setStats] = useState(null);
   const [fleet, setFleet] = useState([]);
+  const [fleetTotal, setFleetTotal] = useState(0);
+  const [risks, setRisks] = useState({});
+  const [page, setPage] = useState(1);
+  const [searchInput, setSearchInput] = useState("");
+  const [search, setSearch] = useState("");
+  const [statusFilter, setStatusFilter] = useState("");
   const [slots, setSlots] = useState([]);
   const [timeline, setTimeline] = useState([]);
   const [fineTarget, setFineTarget] = useState(null);
@@ -25,16 +31,38 @@ export default function AdminDashboard() {
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(true);
 
-  const loadAll = useCallback(async () => {
+  const PAGE_SIZE = 10;
+
+  // The fleet table is paginated / searched / filtered on the SERVER, so the page
+  // stays fast however many vehicles exist.
+  const loadFleet = useCallback(async () => {
     try {
-      const [statsRes, vehiclesRes, slotsRes, timelineRes] = await Promise.all([
+      const qs = new URLSearchParams({ page, limit: PAGE_SIZE });
+      if (search) qs.set("search", search);
+      if (statusFilter) qs.set("status", statusFilter);
+      const res = await api.get(`/vehicles?${qs.toString()}`, token);
+      setFleet(res.vehicles);
+      setFleetTotal(res.total);
+      // Phase 2: lapse-risk for the vehicles on this page (one request; fails quietly if unavailable)
+      if (res.vehicles.length) {
+        api
+          .get(`/admin/risk?ids=${res.vehicles.map((v) => v.id).join(",")}`, token)
+          .then((r) => setRisks(r.risks))
+          .catch(() => setRisks({}));
+      }
+    } catch (err) {
+      setError(err.message);
+    }
+  }, [token, page, search, statusFilter]);
+
+  const loadOverview = useCallback(async () => {
+    try {
+      const [statsRes, slotsRes, timelineRes] = await Promise.all([
         api.get("/admin/stats", token),
-        api.get("/vehicles", token),
         api.get("/parking/slots", token),
         api.get("/admin/analytics/fines-timeline", token),
       ]);
       setStats(statsRes);
-      setFleet(vehiclesRes.vehicles);
       setSlots(slotsRes.slots);
       setTimeline(timelineRes.timeline);
     } catch (err) {
@@ -44,9 +72,28 @@ export default function AdminDashboard() {
     }
   }, [token]);
 
+  // after any change (fine, PUC, new vehicle) refresh everything
+  const loadAll = useCallback(() => {
+    loadOverview();
+    loadFleet();
+  }, [loadOverview, loadFleet]);
+
   useEffect(() => {
-    loadAll();
-  }, [loadAll]);
+    loadOverview();
+  }, [loadOverview]);
+
+  useEffect(() => {
+    loadFleet();
+  }, [loadFleet]);
+
+  // wait 350 ms after the last keystroke before searching
+  useEffect(() => {
+    const t = setTimeout(() => {
+      setSearch(searchInput.trim());
+      setPage(1);
+    }, 350);
+    return () => clearTimeout(t);
+  }, [searchInput]);
 
   async function sendReminders() {
     setSendingReminders(true);
@@ -119,9 +166,29 @@ export default function AdminDashboard() {
                 <p className="text-sm font-medium">Fleet — PUC status</p>
               </div>
               <div className="flex items-center gap-2">
-                <button className="inline-flex items-center gap-1.5 text-xs font-medium rounded-md px-2.5 py-1.5 bg-paidc-tint">
-                  <Filter size={12} /> All statuses
-                </button>
+                <div className="relative">
+                  <Search size={12} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-ink-muted" />
+                  <input
+                    value={searchInput}
+                    onChange={(e) => setSearchInput(e.target.value)}
+                    placeholder="Search registration or owner"
+                    className="text-xs rounded-md border border-border pl-7 pr-2.5 py-1.5 w-56 outline-none focus:ring-2 focus:ring-brand"
+                  />
+                </div>
+                <select
+                  value={statusFilter}
+                  onChange={(e) => {
+                    setStatusFilter(e.target.value);
+                    setPage(1);
+                  }}
+                  className="text-xs rounded-md border border-border px-2.5 py-1.5 outline-none focus:ring-2 focus:ring-brand"
+                >
+                  <option value="">All statuses</option>
+                  <option value="valid">Valid</option>
+                  <option value="expiring">Expiring soon</option>
+                  <option value="expired">Expired</option>
+                  <option value="no_record">No PUC record</option>
+                </select>
                 <button
                   onClick={() => setShowAddVehicle(true)}
                   className="inline-flex items-center gap-1.5 text-xs font-medium rounded-md px-2.5 py-1.5 bg-brand text-white"
@@ -139,6 +206,7 @@ export default function AdminDashboard() {
                     <th className="text-left font-medium px-6 py-2.5">PUC status</th>
                     <th className="text-left font-medium px-6 py-2.5">Valid until</th>
                     <th className="text-left font-medium px-6 py-2.5">Unpaid fines</th>
+                    <th className="text-left font-medium px-6 py-2.5">Lapse risk</th>
                     <th className="text-right font-medium px-6 py-2.5" />
                   </tr>
                 </thead>
@@ -160,6 +228,9 @@ export default function AdminDashboard() {
                           <span className="text-ink-muted">—</span>
                         )}
                       </td>
+                      <td className="px-6 py-3">
+                        <RiskBadge risk={risks[v.id]} />
+                      </td>
                       <td className="px-6 py-3 text-right">
                         <div className="flex items-center justify-end gap-3">
                           <button
@@ -180,6 +251,35 @@ export default function AdminDashboard() {
                   ))}
                 </tbody>
               </table>
+            </div>
+            {fleet.length === 0 && (
+              <p className="px-6 py-6 text-sm text-ink-muted">No vehicles match your search or filter.</p>
+            )}
+            <div className="px-6 py-3 flex items-center justify-between border-t border-border text-xs text-ink-muted">
+              <span>
+                {fleetTotal === 0
+                  ? "0 vehicles"
+                  : `Showing ${(page - 1) * PAGE_SIZE + 1}–${Math.min(page * PAGE_SIZE, fleetTotal)} of ${fleetTotal}`}
+              </span>
+              <div className="flex items-center gap-2">
+                <button
+                  disabled={page <= 1}
+                  onClick={() => setPage((p) => p - 1)}
+                  className="inline-flex items-center gap-1 rounded-md border border-border px-2 py-1 disabled:opacity-40"
+                >
+                  <ChevronLeft size={12} /> Prev
+                </button>
+                <span>
+                  Page {page} of {Math.max(1, Math.ceil(fleetTotal / PAGE_SIZE))}
+                </span>
+                <button
+                  disabled={page >= Math.ceil(fleetTotal / PAGE_SIZE)}
+                  onClick={() => setPage((p) => p + 1)}
+                  className="inline-flex items-center gap-1 rounded-md border border-border px-2 py-1 disabled:opacity-40"
+                >
+                  Next <ChevronRight size={12} />
+                </button>
+              </div>
             </div>
           </div>
 

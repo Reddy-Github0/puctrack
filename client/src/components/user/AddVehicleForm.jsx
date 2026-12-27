@@ -5,7 +5,7 @@ import { useAuth } from "../../context/AuthContext";
 
 export default function AddVehicleForm({ onAdded }) {
   const { token } = useAuth();
-  const [form, setForm] = useState({ reg_number: "", vehicle_type: "car", model: "" });
+  const [form, setForm] = useState({ reg_number: "", vehicle_type: "car", model: "", manufacture_year: "" });
   const [error, setError] = useState("");
   const [submitting, setSubmitting] = useState(false);
 
@@ -58,6 +58,15 @@ export default function AddVehicleForm({ onAdded }) {
           placeholder="Model, e.g. Honda City ZX - 2021"
           value={form.model}
           onChange={update("model")}
+          className="w-full rounded-md border border-border px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-brand"
+        />
+        <input
+          type="number"
+          min="1980"
+          max={new Date().getFullYear() + 1}
+          placeholder="Year of manufacture (optional)"
+          value={form.manufacture_year}
+          onChange={update("manufacture_year")}
           className="w-full rounded-md border border-border px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-brand"
         />
         <button

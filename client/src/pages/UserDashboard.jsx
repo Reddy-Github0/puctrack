@@ -3,7 +3,7 @@ import { Bell, Wallet, ParkingSquare, Leaf, QrCode, Download } from "lucide-reac
 import { api } from "../api/client";
 import { useAuth } from "../context/AuthContext";
 import TopBar from "../components/shared/TopBar";
-import { PucStatusBadge, FineStatusBadge, StatDot } from "../components/shared/Badges";
+import { PucStatusBadge, FineStatusBadge, StatDot, RiskBadge } from "../components/shared/Badges";
 import EcoScoreRing from "../components/shared/EcoScoreRing";
 import AddVehicleForm from "../components/user/AddVehicleForm";
 
@@ -13,6 +13,7 @@ export default function UserDashboard() {
   const [selectedId, setSelectedId] = useState(null);
   const [fines, setFines] = useState([]);
   const [ecoscore, setEcoscore] = useState(null);
+  const [risk, setRisk] = useState(null);
   const [slots, setSlots] = useState([]);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(true);
@@ -38,6 +39,8 @@ export default function UserDashboard() {
     if (!selectedId) return;
     api.get(`/vehicles/${selectedId}/fines`, token).then(({ fines }) => setFines(fines)).catch(() => {});
     api.get(`/vehicles/${selectedId}/ecoscore`, token).then(({ ecoscore }) => setEcoscore(ecoscore)).catch(() => {});
+    setRisk(null);
+    api.get(`/vehicles/${selectedId}/risk`, token).then(({ risk }) => setRisk(risk)).catch(() => {});
   }, [selectedId, token]);
 
   async function payFine(fineId) {
@@ -161,6 +164,30 @@ export default function UserDashboard() {
                 </div>
               ) : (
                 <p className="text-sm text-ink-muted">Calculating…</p>
+              )}
+            </div>
+
+            {/* Renewal risk (Phase 2, ML) */}
+            <div className="rounded-xl p-6 bg-surface border border-border">
+              <div className="flex items-center justify-between mb-4">
+                <p className="text-sm font-medium">Renewal risk</p>
+                <RiskBadge risk={risk} />
+              </div>
+              {!risk && <p className="text-sm text-ink-muted">Checking…</p>}
+              {risk?.status === "not_due" && (
+                <p className="text-sm text-ink-muted">Your certificate is valid for another {risk.days_to_expiry} days. We estimate renewal risk during the last 60 days.</p>
+              )}
+              {risk?.status === "expired" && <p className="text-sm text-ink-muted">Your certificate has expired. Please renew it as soon as possible.</p>}
+              {risk?.status === "in_window" && (
+                <>
+                  <p className="text-sm text-ink-muted mb-2">Chance this certificate lapses before renewal, based on your history:</p>
+                  <ul className="text-sm space-y-1 list-disc pl-5">
+                    {risk.reasons.map((r) => (
+                      <li key={r}>{r}</li>
+                    ))}
+                  </ul>
+                  <p className="mt-3 text-xs text-ink-muted">Prototype: the model is trained on simulated data.</p>
+                </>
               )}
             </div>
 

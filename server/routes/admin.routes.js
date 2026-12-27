@@ -11,6 +11,7 @@ const {
   listAuditLog,
   triggerExpiryReminders,
 } = require("../controllers/admin.controller");
+const { getRiskBatch, mlStatus } = require("../controllers/risk.controller");
 
 router.use(authenticate, requireRole("admin"));
 router.get("/stats", getStats);
@@ -19,5 +20,7 @@ router.post("/users", createUser);
 router.get("/analytics/fines-timeline", getFinesTimeline);
 router.get("/audit-log", listAuditLog);
 router.post("/notifications/send-expiry-reminders", triggerExpiryReminders);
+router.get("/risk", getRiskBatch);
+router.get("/ml-status", mlStatus);
 
 module.exports = router;
